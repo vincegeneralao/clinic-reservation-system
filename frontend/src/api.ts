@@ -31,7 +31,8 @@ api.interceptors.request.use((config) => {
 });
 
 export function setCredentials(username: string, password: string): void {
-  authHeaderValue = `Basic ${window.btoa(`${username}:${password}`)}`;
+  const rawCredentials = `${username}:${password}`;
+  authHeaderValue = `Basic ${window.btoa(rawCredentials)}`;
   try {
     window.sessionStorage.setItem(STORAGE_KEY, authHeaderValue);
   } catch {

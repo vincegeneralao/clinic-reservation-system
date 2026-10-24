@@ -100,6 +100,37 @@ export default function App() {
     [{ label: 'Sign out', onClick: signOut }],
   ];
 
+  function renderContent() {
+    if (!signedIn) {
+      return (
+        <LoginView
+          onSuccess={(loaded) => {
+            setDoctors(loaded);
+            setUsername(getUsername());
+            setSignedIn(true);
+          }}
+        />
+      );
+    }
+    if (loadingDoctors) {
+      return <Text as="p">Loading clinician directory...</Text>;
+    }
+    if (loadError !== null) {
+      return (
+        <PageAlert tone="error" title="Unable to load clinic data">
+          <Text as="p">{loadError}</Text>
+        </PageAlert>
+      );
+    }
+    if (route === 'reports') {
+      return <ReportView doctors={doctors} />;
+    }
+    if (route === 'doctors') {
+      return <DoctorDirectoryView doctors={doctors} />;
+    }
+    return <BookView doctors={doctors} />;
+  }
+
   return (
     <>
       <SkipLinks links={[{ href: '#main-content', label: 'Skip to main content' }]} />
@@ -120,29 +151,7 @@ export default function App() {
         <AppLayoutSidebar activePath={activePath} items={sidebarItems} />
         <AppLayoutContent>
           <Box as="main" id="main-content" tabIndex={-1} flexGrow={1}>
-            <Stack gap={6}>
-              {!signedIn ? (
-                <LoginView
-                  onSuccess={(loaded) => {
-                    setDoctors(loaded);
-                    setUsername(getUsername());
-                    setSignedIn(true);
-                  }}
-                />
-              ) : loadingDoctors ? (
-                <Text as="p">Loading clinician directory...</Text>
-              ) : loadError !== null ? (
-                <PageAlert tone="error" title="Unable to load clinic data">
-                  <Text as="p">{loadError}</Text>
-                </PageAlert>
-              ) : route === 'reports' ? (
-                <ReportView doctors={doctors} />
-              ) : route === 'doctors' ? (
-                <DoctorDirectoryView doctors={doctors} />
-              ) : (
-                <BookView doctors={doctors} />
-              )}
-            </Stack>
+            <Stack gap={6}>{renderContent()}</Stack>
           </Box>
           <AppLayoutFooter>
             <Text fontSize="xs">
