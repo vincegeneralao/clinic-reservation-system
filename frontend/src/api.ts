@@ -1,7 +1,11 @@
 import axios, { AxiosError } from 'axios';
 import type {
   Availability,
+  DayOfWeek,
   Doctor,
+  DoctorPayload,
+  MeResponse,
+  ReportStatusFilter,
   ReportTimeframe,
   Reservation,
   ReservationPayload,
@@ -75,6 +79,25 @@ export async function getDoctors(): Promise<Doctor[]> {
   return response.data;
 }
 
+export async function getMe(): Promise<MeResponse> {
+  const response = await api.get<MeResponse>('/me');
+  return response.data;
+}
+
+export async function createDoctor(payload: DoctorPayload): Promise<Doctor> {
+  const response = await api.post<Doctor>('/doctors', payload);
+  return response.data;
+}
+
+export async function updateDoctor(id: number, payload: DoctorPayload): Promise<Doctor> {
+  const response = await api.put<Doctor>(`/doctors/${id}`, payload);
+  return response.data;
+}
+
+export async function deleteDoctor(id: number): Promise<void> {
+  await api.delete(`/doctors/${id}`);
+}
+
 export async function getAvailabilities(doctorId: number): Promise<Availability[]> {
   const response = await api.get<Availability[]>(`/doctors/${doctorId}/availabilities`);
   return response.data;
@@ -85,19 +108,51 @@ export async function createReservation(payload: ReservationPayload): Promise<Re
   return response.data;
 }
 
-export async function getReports(
-  timeframe: ReportTimeframe,
-  doctorId?: number,
-  fromDate?: string
-): Promise<SummaryReportRow[]> {
-  const params: Record<string, string> = { timeframe };
-  if (doctorId !== undefined) {
-    params.doctorId = String(doctorId);
+export interface ReportFilters {
+  timeframe: ReportTimeframe;
+  /** Undefined or empty = all clinicians. */
+  doctorIds?: number[];
+  fromDate?: string;
+  /** Admin-only; undefined or empty = all days. */
+  dayOfWeeks?: DayOfWeek[];
+  /** Admin-only: keep only AVAILABLE or only RESERVED windows. */
+  status?: ReportStatusFilter;
+}
+
+export async function getReports(filters: ReportFilters): Promise<SummaryReportRow[]> {
+  const response = await api.get<SummaryReportRow[]>('/reports', {
+    params: buildReportParams(filters),
+  });
+  return response.data;
+}
+
+function buildReportParams(filters: ReportFilters): Record<string, string> {
+  const params: Record<string, string> = { timeframe: filters.timeframe };
+  if (filters.doctorIds !== undefined && filters.doctorIds.length > 0) {
+    params.doctorIds = filters.doctorIds.join(',');
   }
-  if (fromDate !== undefined) {
-    params.fromDate = fromDate;
+  if (filters.fromDate !== undefined) {
+    params.fromDate = filters.fromDate;
   }
-  const response = await api.get<SummaryReportRow[]>('/reports', { params });
+  if (filters.dayOfWeeks !== undefined && filters.dayOfWeeks.length > 0) {
+    params.dayOfWeeks = filters.dayOfWeeks.join(',');
+  }
+  if (filters.status !== undefined) {
+    params.status = filters.status;
+  }
+  return params;
+}
+
+/**
+ * Downloads the availability summary report as an .xlsx workbook.
+ * The server applies exactly the same filters, so the file always
+ * matches what the report grid is currently showing (admin only).
+ */
+export async function exportReports(filters: ReportFilters): Promise<Blob> {
+  const response = await api.get<Blob>('/reports/export', {
+    params: buildReportParams(filters),
+    responseType: 'blob',
+  });
   return response.data;
 }
 

@@ -5,6 +5,17 @@ export interface Doctor {
   registrationNumber: string;
 }
 
+export interface DoctorPayload {
+  name: string;
+  specialisation: string;
+  registrationNumber: string;
+}
+
+export interface MeResponse {
+  username: string;
+  roles: string[];
+}
+
 export type DayOfWeek =
   | 'MONDAY'
   | 'TUESDAY'
@@ -46,6 +57,9 @@ export interface Reservation {
 }
 
 export type ReportTimeframe = 'WEEKLY' | 'MONTHLY';
+
+/** Admin-only schedule status filter for the availability report. */
+export type ReportStatusFilter = 'AVAILABLE' | 'RESERVED';
 
 export type ReportStatus = 'Available' | 'Reserved';
 

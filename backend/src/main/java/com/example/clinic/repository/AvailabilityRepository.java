@@ -16,4 +16,6 @@ public interface AvailabilityRepository extends JpaRepository<Availability, Long
     List<Availability> findByDoctorIdAndDayOfWeek(Long doctorId, DayOfWeek dayOfWeek);
 
     boolean existsByDoctorId(Long doctorId);
+
+    void deleteByDoctorId(Long doctorId);
 }

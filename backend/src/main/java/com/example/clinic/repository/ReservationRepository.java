@@ -21,6 +21,8 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     List<Reservation> findByPatientUsernameOrderByReservationDateDescStartTimeAsc(String patientUsername);
 
+    long countByDoctorId(Long doctorId);
+
     /** Overlap predicate: two half-open intervals [startA, endA) and [startB, endB) overlap when
      *  startA < endB AND endA > startB. Used to reject double-booked slots. */
     @Query("SELECT CASE WHEN COUNT(r) > 0 THEN true ELSE false END FROM Reservation r "

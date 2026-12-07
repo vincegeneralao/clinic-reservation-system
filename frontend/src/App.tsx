@@ -4,11 +4,10 @@ import {
   AppLayout,
   AppLayoutContent,
   AppLayoutFooter,
+  AppLayoutHeader,
   AppLayoutSidebar,
 } from '@ag.ds-next/react/app-layout';
-import { Box } from '@ag.ds-next/react/box';
-import { Header } from '@ag.ds-next/react/header';
-import { MainNav } from '@ag.ds-next/react/main-nav';
+import { PageContent } from '@ag.ds-next/react/content';
 import { PageAlert } from '@ag.ds-next/react/page-alert';
 import { SkipLinks } from '@ag.ds-next/react/skip-link';
 import { Stack } from '@ag.ds-next/react/stack';
@@ -17,11 +16,13 @@ import {
   clearCredentials,
   getDoctors,
   getErrorMessage,
+  getMe,
   getUsername,
   hasCredentials,
   isUnauthorizedError,
 } from './api';
 import type { Doctor } from './types';
+import AdminDoctorsView from './components/AdminDoctorsView';
 import BookView from './components/BookView';
 import DoctorDirectoryView from './components/DoctorDirectoryView';
 import LoginView from './components/LoginView';
@@ -33,7 +34,9 @@ const NAV_ITEMS = [
   { label: 'Doctor directory', href: '#/doctors' },
 ];
 
-type AppRoute = 'book' | 'reports' | 'doctors';
+const ADMIN_NAV_ITEM = { label: 'Manage clinicians', href: '#/admin' };
+
+type AppRoute = 'book' | 'reports' | 'doctors' | 'admin';
 
 function routeFromHash(): AppRoute {
   switch (window.location.hash) {
@@ -41,6 +44,8 @@ function routeFromHash(): AppRoute {
       return 'reports';
     case '#/doctors':
       return 'doctors';
+    case '#/admin':
+      return 'admin';
     default:
       return 'book';
   }
@@ -50,6 +55,7 @@ export default function App() {
   const [route, setRoute] = useState<AppRoute>(() => routeFromHash());
   const [signedIn, setSignedIn] = useState<boolean>(() => hasCredentials());
   const [username, setUsername] = useState<string | null>(() => getUsername());
+  const [roles, setRoles] = useState<string[]>([]);
   const [doctors, setDoctors] = useState<Doctor[]>([]);
   const [loadingDoctors, setLoadingDoctors] = useState<boolean>(() => hasCredentials());
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -66,6 +72,7 @@ export default function App() {
     clearCredentials();
     setSignedIn(false);
     setUsername(null);
+    setRoles([]);
     setDoctors([]);
     window.location.hash = '#/book';
   }, []);
@@ -93,10 +100,35 @@ export default function App() {
     }
   }, [signedIn, doctors.length, loadDoctors]);
 
+  useEffect(() => {
+    if (!signedIn) {
+      setRoles([]);
+      return;
+    }
+    let cancelled = false;
+    getMe()
+      .then((me) => {
+        if (!cancelled) {
+          setRoles(me.roles);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRoles([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [signedIn]);
+
   const activePath = `#/${route}`;
 
+  const isAdmin = roles.includes('ADMIN');
+  const navItems = isAdmin ? [...NAV_ITEMS, ADMIN_NAV_ITEM] : NAV_ITEMS;
+
   const sidebarItems = [
-    NAV_ITEMS,
+    navItems,
     [{ label: 'Sign out', onClick: signOut }],
   ];
 
@@ -123,10 +155,20 @@ export default function App() {
       );
     }
     if (route === 'reports') {
-      return <ReportView doctors={doctors} />;
+      return <ReportView doctors={doctors} isAdmin={isAdmin} />;
     }
     if (route === 'doctors') {
       return <DoctorDirectoryView doctors={doctors} />;
+    }
+    if (route === 'admin' && isAdmin) {
+      return <AdminDoctorsView doctors={doctors} onChanged={loadDoctors} />;
+    }
+    if (route === 'admin') {
+      return (
+        <PageAlert tone="warning" title="Not permitted">
+          <Text as="p">Only administrators can manage clinicians.</Text>
+        </PageAlert>
+      );
     }
     return <BookView doctors={doctors} />;
   }
@@ -134,25 +176,20 @@ export default function App() {
   return (
     <>
       <SkipLinks links={[{ href: '#main-content', label: 'Skip to main content' }]} />
-      <Header
-        heading="Clinic Reservation System"
-        subline="Book appointments and review clinician availability"
-        logo={<Logo />}
-        href="#/book"
-        background="bodyAlt"
-        rightContent={
-          username !== null ? (
-            <Text as="span" fontSize="sm">{`Signed in as ${username}`}</Text>
-          ) : undefined
-        }
-      />
-      <MainNav activePath={activePath} items={NAV_ITEMS} />
-      <AppLayout>
+      <AppLayout focusMode={!signedIn}>
+        <AppLayoutHeader
+          heading="Clinic Reservation System"
+          subLine="Book appointments and review clinician availability"
+          logo={<Logo />}
+          href="#/book"
+          background="bodyAlt"
+          accountDetails={username !== null ? { name: username } : undefined}
+        />
         <AppLayoutSidebar activePath={activePath} items={sidebarItems} />
         <AppLayoutContent>
-          <Box as="main" id="main-content" tabIndex={-1} flexGrow={1}>
+          <PageContent as="main" id="main-content" tabIndex={-1}>
             <Stack gap={6}>{renderContent()}</Stack>
-          </Box>
+          </PageContent>
           <AppLayoutFooter>
             <Text fontSize="xs">
               &copy; {new Date().getFullYear()} Clinic Reservation System - demonstration
